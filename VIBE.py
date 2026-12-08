@@ -1,8 +1,12 @@
-#Matthew Autrey
-#CIS261
-#WK10 VIBE Coding
+# Matthew Autrey
+# CIS261
+# WK10 VIBE Coding
 
+import math
 import os
+
+
+DATA_FILE = "student_grades.txt"
 
 
 class Student:
@@ -21,149 +25,160 @@ class Student:
     def calculate_grade(self):
         if self.average >= 90:
             return "A"
-        elif self.average >= 80:
+        if self.average >= 80:
             return "B"
-        elif self.average >= 70:
+        if self.average >= 70:
             return "C"
-        elif self.average >= 60:
+        if self.average >= 60:
             return "D"
-        else:
-            return "F"
+        return "F"
 
     def to_file_string(self):
-        return (f"{self.name}|{self.student_id}|{self.test1}|"
-                f"{self.test2}|{self.test3}|"
-                f"{self.average:.2f}|{self.grade}")
+        return (
+            f"{self.name}|{self.student_id}|{self.test1:.2f}|"
+            f"{self.test2:.2f}|{self.test3:.2f}|"
+            f"{self.average:.2f}|{self.grade}"
+        )
 
 
 def load_students():
     students = []
 
+    if not os.path.exists(DATA_FILE):
+        return students
+
     try:
-        if os.path.exists("student_grades.txt"):
-            with open("student_grades.txt", "r") as file:
-                for line in file:
-                    data = line.strip().split("|")
+        with open(DATA_FILE, "r", encoding="utf-8") as file:
+            for line_number, line in enumerate(file, start=1):
+                if not line.strip():
+                    continue
 
-                    if len(data) == 7:
-                        student = Student(
-                            data[0],
-                            data[1],
-                            float(data[2]),
-                            float(data[3]),
-                            float(data[4])
-                        )
-                        students.append(student)
+                data = line.rstrip("\n").split("|")
+                if len(data) != 7 or not data[0].strip() or not data[1].strip():
+                    print(f"Skipping invalid record on line {line_number}.")
+                    continue
 
-    except Exception as e:
-        print("Error loading file:", e)
+                try:
+                    scores = [float(data[index]) for index in (2, 3, 4)]
+                    if any(
+                        not math.isfinite(score) or score < 0 or score > 100
+                        for score in scores
+                    ):
+                        raise ValueError("score is outside 0-100")
+                except ValueError:
+                    print(f"Skipping invalid record on line {line_number}.")
+                    continue
+
+                # Average and grade are recalculated to keep loaded records consistent.
+                students.append(Student(data[0], data[1], *scores))
+    except (OSError, UnicodeError) as error:
+        print(f"Error loading {DATA_FILE}: {error}")
 
     return students
 
 
 def save_students(students):
     try:
-        with open("student_grades.txt", "w") as file:
+        with open(DATA_FILE, "w", encoding="utf-8") as file:
             for student in students:
                 file.write(student.to_file_string() + "\n")
+    except OSError as error:
+        print(f"Error saving {DATA_FILE}: {error}")
+        return False
 
-        print("\nRecords saved successfully.")
+    print("\nRecords saved successfully.")
+    return True
 
-    except Exception as e:
-        print("Error saving file:", e)
+
+def get_score(prompt):
+    while True:
+        try:
+            score = float(input(prompt))
+            if math.isfinite(score) and 0 <= score <= 100:
+                return score
+            print("Score must be between 0 and 100.")
+        except ValueError:
+            print("Invalid score. Please enter a numeric value.")
 
 
 def add_student(students):
     print("\nADD STUDENT")
+    name = input("Enter student name: ").strip()
+    student_id = input("Enter student ID: ").strip()
 
-    name = input("Enter student name: ")
-    student_id = input("Enter student ID: ")
+    if not name or not student_id or "|" in name or "|" in student_id:
+        print("Name and ID are required and cannot contain '|'.")
+        return
 
-    try:
-        test1 = float(input("Enter Test 1 score: "))
-        test2 = float(input("Enter Test 2 score: "))
-        test3 = float(input("Enter Test 3 score: "))
+    test1 = get_score("Enter Test 1 score (0-100): ")
+    test2 = get_score("Enter Test 2 score (0-100): ")
+    test3 = get_score("Enter Test 3 score (0-100): ")
 
-        student = Student(name, student_id, test1, test2, test3)
-        students.append(student)
-
-        print("\nStudent added successfully.")
-        print(f"Average Score: {student.average:.2f}")
-        print(f"Letter Grade : {student.grade}")
-
-    except ValueError:
-        print("Invalid score. Please enter numeric values.")
+    student = Student(name, student_id, test1, test2, test3)
+    students.append(student)
+    print("\nStudent added successfully.")
+    print(f"Average Score: {student.average:.2f}")
+    print(f"Letter Grade : {student.grade}")
 
 
 def display_students(students):
-    if len(students) == 0:
+    if not students:
         print("\nNo student records found.")
         return
 
     print("\nSTUDENT RECORDS")
     print("-" * 105)
-
-    print(f"{'Name':<25}"
-      f"{'ID':<15}"
-      f"{'Test 1':>10}"
-      f"{'Test 2':>10}"
-      f"{'Test 3':>10}"
-      f"{'Average':>12}"
-      f"{'Grade':>8}")
-
+    print(
+        f"{'Name':<25}{'ID':<15}{'Test 1':>10}{'Test 2':>10}"
+        f"{'Test 3':>10}{'Average':>12}{'Grade':>8}"
+    )
     print("-" * 105)
 
     for student in students:
-        print(f"{student.name:<25}"
-              f"{student.student_id:<15}"
-              f"{student.test1:>10.2f}"
-              f"{student.test2:>10.2f}"
-              f"{student.test3:>10.2f}"
-              f"{student.average:>12.2f}"
-              f"{student.grade:>8}")
+        print(
+            f"{student.name:<25}{student.student_id:<15}"
+            f"{student.test1:>10.2f}{student.test2:>10.2f}"
+            f"{student.test3:>10.2f}{student.average:>12.2f}"
+            f"{student.grade:>8}"
+        )
 
 
 def class_statistics(students):
-    if len(students) == 0:
+    if not students:
         print("\nNo student records available.")
         return
 
     averages = [student.average for student in students]
-
-    highest = max(averages)
-    lowest = min(averages)
-    class_avg = sum(averages) / len(averages)
-
     print("\nCLASS STATISTICS")
-    print(f"Highest Average: {highest:.2f}")
-    print(f"Lowest Average : {lowest:.2f}")
-    print(f"Class Average  : {class_avg:.2f}")
+    print(f"Highest Average: {max(averages):.2f}")
+    print(f"Lowest Average : {min(averages):.2f}")
+    print(f"Class Average  : {sum(averages) / len(averages):.2f}")
 
 
 def search_student(students):
-    if len(students) == 0:
+    if not students:
         print("\nNo student records available.")
         return
 
-    name_search = input("\nEnter student name to search: ").lower()
+    name_search = input("\nEnter student name to search: ").strip().casefold()
+    matches = [
+        student for student in students
+        if student.name.casefold() == name_search
+    ]
 
-    found = False
-
-    for student in students:
-        if student.name.lower() == name_search:
-            print("\nSTUDENT FOUND")
-            print(f"Name: {student.name}")
-            print(f"ID: {student.student_id}")
-            print(f"Test 1: {student.test1:.2f}")
-            print(f"Test 2: {student.test2:.2f}")
-            print(f"Test 3: {student.test3:.2f}")
-            print(f"Average: {student.average:.2f}")
-            print(f"Grade: {student.grade}")
-
-            found = True
-
-    if not found:
+    if not matches:
         print("Student not found.")
+        return
+
+    for student in matches:
+        print("\nSTUDENT FOUND")
+        print(f"Name: {student.name}")
+        print(f"ID: {student.student_id}")
+        print(f"Test 1: {student.test1:.2f}")
+        print(f"Test 2: {student.test2:.2f}")
+        print(f"Test 3: {student.test3:.2f}")
+        print(f"Average: {student.average:.2f}")
+        print(f"Grade: {student.grade}")
 
 
 def display_menu():
@@ -173,7 +188,7 @@ def display_menu():
     print("3. Class Statistics")
     print("4. Search Student")
     print("5. Save and Exit")
-    print("ESC, Exit Without Saving")
+    print("Type ESC to save and exit")
 
 
 def main():
@@ -181,34 +196,23 @@ def main():
 
     while True:
         display_menu()
-
-        choice = input("Select an option: ").upper()
+        choice = input("Select an option: ").strip().upper()
 
         if choice == "1":
             add_student(students)
-
         elif choice == "2":
             display_students(students)
-
         elif choice == "3":
             class_statistics(students)
-
         elif choice == "4":
             search_student(students)
-
-        elif choice == "5":
-            save_students(students)
-            print("\nRecords saved successfully.")
-            print("Program terminated.")
-            break
-
-        elif choice == "ESC":
-            print("\nExiting without saving.")
-            print("Program terminated.")
-            break
-
+        elif choice in ("5", "ESC"):
+            if save_students(students):
+                print("Program terminated.")
+                break
         else:
             print("Invalid option. Try again.")
 
 
-main()
+if __name__ == "__main__":
+    main()
